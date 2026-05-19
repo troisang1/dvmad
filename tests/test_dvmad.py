@@ -1,9 +1,14 @@
 """Smoke + interface tests for DVM-AD."""
 
+import importlib.util
+
 import numpy as np
 import pytest
 
 from dvmad.core import DVMADCore
+
+_HAS_PYOD = importlib.util.find_spec("pyod") is not None
+pyod_missing = pytest.mark.skipif(not _HAS_PYOD, reason="pyod not installed")
 
 
 def _toy_one_class(n_inliers=200, n_outliers=20, d=8, seed=0):
@@ -63,9 +68,7 @@ def test_core_unfitted_raises():
 # ---------------------------------------------------------------------------
 # PyOD wrapper (skipped if pyod unavailable)
 # ---------------------------------------------------------------------------
-pyod = pytest.importorskip("pyod", reason="pyod not installed")
-
-
+@pyod_missing
 def test_pyod_wrapper_basic():
     from dvmad import DVMAD
 
@@ -93,6 +96,7 @@ def test_pyod_wrapper_basic():
     assert roc_auc_score(y_test, scores) > 0.9
 
 
+@pyod_missing
 def test_pyod_wrapper_predict_proba():
     from dvmad import DVMAD
 

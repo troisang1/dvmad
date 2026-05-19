@@ -1,6 +1,6 @@
 # DVM-AD: Discriminant Vector Machine for Anomaly Detection
 
-[![CI](https://github.com/<your-org>/dvmad/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-org>/dvmad/actions/workflows/ci.yml)
+[![CI](https://github.com/troisang1/dvmad/actions/workflows/ci.yml/badge.svg)](https://github.com/troisang1/dvmad/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 
@@ -28,7 +28,7 @@ pip install dvmad
 Or from source:
 
 ```bash
-git clone https://github.com/<your-org>/dvmad.git
+git clone https://github.com/troisang1/dvmad.git
 cd dvmad
 pip install -e .
 ```
@@ -103,24 +103,6 @@ scores = clf.predict(X_test)
 | `chunk_size`      | `4096`  | Row chunk for the NumPy NN fallback. |
 
 Defaults match the values used in the ICML 2026 paper.
-
----
-
-## Reproducing the paper
-
-This release contains the model only. Pipelines that reproduce the
-**47-tabular**, **10 NLP/CV**, and **synthetic** experiments from the
-paper (data prep, baselines, ranking, figures) are available in the
-companion repository:
-
-> `https://github.com/<your-org>/dvmad-experiments`
-
-Brief reproduction outline (see that repo's README for full instructions):
-
-1. Place datasets under `Data/Classical/`, `Data/NLP_by_BERT/`,
-   `Data/CV_by_ResNet18/`.
-2. Run the per-domain DVM-AD + baseline scripts.
-3. Aggregate, rank, and render tables / figures.
 
 ---
 

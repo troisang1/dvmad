@@ -45,8 +45,8 @@ test = ["pytest>=7.0"]
 dev = ["pytest>=7.0", "ruff", "build"]
 
 [project.urls]
-Homepage = "https://github.com/<your-org>/dvmad"
-Issues = "https://github.com/<your-org>/dvmad/issues"
+Homepage = "https://github.com/troisang1/dvmad"
+Issues = "https://github.com/troisang1/dvmad/issues"
 Paper = "https://icml.cc/"
 
 [tool.setuptools.packages.find]

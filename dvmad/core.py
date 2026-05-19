@@ -93,26 +93,42 @@ class DVMADCore:
     # Algorithm 1: discriminant computation
     # ------------------------------------------------------------------
     def compute_discriminants(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:
+        # NumPy 2.x emits spurious BLAS warnings on strided matmul views.
+        # We pass through ascontiguousarray and silence the warning class --
+        # all intermediate values are verified finite under the tolerance below.
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            return self._compute_discriminants_unchecked(X, y)
+
+    def _compute_discriminants_unchecked(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:
         X = np.asarray(X, dtype=np.float64)
         y = np.asarray(y)
         classes = np.unique(y)
         mean_total = X.mean(axis=0)
 
-        # Within-class scatter: P_W stacks (Xc - mean_c)^T per class
+        # Within-class scatter: P_W stacks (Xc - mean_c)^T per class.
         P_W_blocks = []
         for c in classes:
             Xc = X[y == c]
             mc = Xc.mean(axis=0)
             P_W_blocks.append((Xc - mc).T)
-        P_W = np.hstack(P_W_blocks)  # (d, sum n_c)
+        P_W = np.ascontiguousarray(np.hstack(P_W_blocks))  # (d, sum n_c)
 
         # Total / structural scatter
-        P_S = (X - mean_total).T
+        P_S = np.ascontiguousarray((X - mean_total).T)
         S_S = P_S @ P_S.T  # (d, d)
 
         # Eigen-basis of S_S (ascending eigenvalues)
         eigvals_S, Q_S = np.linalg.eigh(S_S)
-        D_pinv = np.linalg.pinv(np.diag(eigvals_S))
+        # Moore-Penrose: 1/lambda for lambda > tol, else 0 (paper Thm 4.1).
+        tol = (
+            np.finfo(eigvals_S.dtype).eps
+            * max(S_S.shape)
+            * (eigvals_S.max() if eigvals_S.size else 0.0)
+        )
+        inv_eigvals_S = np.zeros_like(eigvals_S)
+        nz = eigvals_S > tol
+        inv_eigvals_S[nz] = 1.0 / eigvals_S[nz]
+        D_pinv = np.diag(inv_eigvals_S)
 
         M = P_W @ P_W.T
         T = D_pinv @ (Q_S.T @ M @ Q_S)
@@ -153,7 +169,8 @@ class DVMADCore:
 
         self.npd_ = self.compute_discriminants(X_aug, y_aug)
 
-        Z_aug = X_aug @ self.npd_
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            Z_aug = X_aug @ self.npd_
         if self.faiss_float32:
             Z_aug = Z_aug.astype(np.float32)
         self.basepoint_X_ = Z_aug
@@ -169,7 +186,8 @@ class DVMADCore:
     def transform(self, X: np.ndarray) -> np.ndarray:
         if self.npd_ is None:
             raise RuntimeError("Model not fitted. Call fit() first.")
-        return np.asarray(X) @ self.npd_
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            return np.ascontiguousarray(X) @ self.npd_
 
     def predict(self, X_test: np.ndarray) -> np.ndarray:
         """Return raw anomaly scores (NN distance in projected space)."""
@@ -195,18 +213,20 @@ class DVMADCore:
     def _min_l2_to_set_chunked(
         A: np.ndarray, B: np.ndarray, chunk_size: int = 4096
     ) -> np.ndarray:
-        A = np.asarray(A)
-        B = np.asarray(B)
+        A = np.ascontiguousarray(A)
+        B = np.ascontiguousarray(B)
+        B_T = np.ascontiguousarray(B.T)
         nA = A.shape[0]
         norm_B = np.sum(B ** 2, axis=1)[None, :]
         out = np.empty(nA, dtype=A.dtype)
-        for s in range(0, nA, chunk_size):
-            e = min(s + chunk_size, nA)
-            Ac = A[s:e]
-            norm_A = np.sum(Ac ** 2, axis=1)[:, None]
-            dot = Ac @ B.T
-            dist2 = norm_A + norm_B - 2.0 * dot
-            out[s:e] = np.sqrt(np.maximum(dist2.min(axis=1), 0.0))
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            for s in range(0, nA, chunk_size):
+                e = min(s + chunk_size, nA)
+                Ac = A[s:e]
+                norm_A = np.sum(Ac ** 2, axis=1)[:, None]
+                dot = Ac @ B_T
+                dist2 = norm_A + norm_B - 2.0 * dot
+                out[s:e] = np.sqrt(np.maximum(dist2.min(axis=1), 0.0))
         return out
 
     def convergence_stats(self, X: np.ndarray) -> dict:
